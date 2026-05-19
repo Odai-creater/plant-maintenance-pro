@@ -1,12 +1,14 @@
-# Plant Maintenance Pro (On-Premise)
+# Plant Maintenance Pro (AWS Lambda)
 
-A factory equipment preventive maintenance scheduling service currently running on-premise.
-This service will be migrated to AWS Lambda as part of the Devin demo.
+A factory equipment preventive maintenance scheduling service running on AWS Lambda + API Gateway + DynamoDB.
 
-## Overview
+## Architecture
 
-This service manages preventive maintenance schedules for production equipment across Toyota plants.
-It tracks upcoming and overdue maintenance tasks, records completed work, and provides plant-level visibility.
+- **Runtime**: AWS Lambda (Node.js 18.x)
+- **API**: API Gateway (HTTP API)
+- **Database**: Amazon DynamoDB (2 tables)
+- **Region**: ap-northeast-1 (Tokyo)
+- **Framework**: Serverless Framework
 
 ## Endpoints
 
@@ -18,11 +20,16 @@ It tracks upcoming and overdue maintenance tasks, records completed work, and pr
 | PATCH | `/schedules/:id/complete` | Mark a maintenance task as completed |
 | GET | `/history` | Get maintenance history |
 
+## DynamoDB Tables
+
+- **PlantMaintenanceSchedules**: Stores maintenance schedule records (partition key: `id`)
+- **PlantMaintenanceHistory**: Stores completed maintenance history (partition key: `id`)
+
 ## Request Examples
 
 ### Register a maintenance schedule
 ```bash
-curl -X POST http://localhost:3000/schedules \
+curl -X POST https://<api-id>.execute-api.ap-northeast-1.amazonaws.com/schedules \
   -H "Content-Type: application/json" \
   -d '{
     "equipmentId": "EQ-WELD-001",
@@ -36,12 +43,12 @@ curl -X POST http://localhost:3000/schedules \
 
 ### Get overdue maintenance at a plant
 ```bash
-curl "http://localhost:3000/schedules?plantId=PLANT-TAKAOKA&overdue=true"
+curl "https://<api-id>.execute-api.ap-northeast-1.amazonaws.com/schedules?plantId=PLANT-TAKAOKA&overdue=true"
 ```
 
 ### Complete a maintenance task
 ```bash
-curl -X PATCH http://localhost:3000/schedules/1/complete \
+curl -X PATCH https://<api-id>.execute-api.ap-northeast-1.amazonaws.com/schedules/<schedule-id>/complete \
   -H "Content-Type: application/json" \
   -d '{
     "completedBy": "Tanaka Kenji",
@@ -51,25 +58,40 @@ curl -X PATCH http://localhost:3000/schedules/1/complete \
 
 ### Get maintenance history
 ```bash
-curl "http://localhost:3000/history?plantId=PLANT-TAKAOKA"
+curl "https://<api-id>.execute-api.ap-northeast-1.amazonaws.com/history?plantId=PLANT-TAKAOKA"
 ```
 
-## Current Issues (On-Premise)
+## Deployment
 
-- Server running 24/7 across all plants — high energy and maintenance cost
-- No real-time visibility of overdue tasks across plants
-- Cannot handle burst requests during shift changeover or emergency scheduling
-- Single point of failure — server outage means maintenance records are inaccessible
-- Maintenance history lost on server restart (in-memory storage)
-- No automated alerts for overdue maintenance tasks
+```bash
+npm install
+npx serverless deploy --region ap-northeast-1
+```
 
-## Migration Goal
+## Local Development
 
-Migrate to AWS Lambda + DynamoDB to achieve:
+```bash
+npm install
+npm start
+```
 
-- **Real-time overdue alerts**: Automated notifications for overdue maintenance
+## Project Structure
+
+```
+├── app.js            # Express application logic and DynamoDB integration
+├── handler.js        # AWS Lambda entrypoint (serverless-http wrapper)
+├── local.js          # Local development server
+├── serverless.yml    # Serverless Framework configuration (Lambda + DynamoDB)
+├── package.json      # Dependencies and scripts
+└── README.md         # This file
+```
+
+## Migration from On-Premise
+
+This service was migrated from an on-premise Express.js application with in-memory storage to AWS Lambda + DynamoDB. Key improvements:
+
+- **Durability**: Maintenance records persisted in DynamoDB — never lost on restart
 - **Pay-per-use**: Zero cost during off-shift and holiday periods
-- **Unified visibility**: All plants share a single maintenance schedule view
-- **Durability**: Maintenance records persisted in DynamoDB — never lost
 - **High availability**: 99.95% SLA across all plant locations
+- **Unified visibility**: All plants share a single maintenance schedule view
 - **Zero ops burden**: No per-plant server management required
